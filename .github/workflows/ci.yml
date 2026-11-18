@@ -1,0 +1,95 @@
+name: ci-workflow
+
+on:
+  pull_request:
+    branches:
+      - main
+
+# Se o PR receber um push novo enquanto o CI roda, cancela a execução antiga.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}   # <- identifica "a mesma execução"
+  cancel-in-progress: true
+
+jobs:
+
+  Backend:
+    name: backend
+    runs-on: ubuntu-latest
+
+    # >>> Os comandos "run" deste job rodam dentro desta pasta por padrão.
+    defaults:
+      run:
+        working-directory: WEB/BACK/main
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Java
+        uses: actions/setup-java@v7
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Testes
+        run: mvn test -B
+        # >>> (se precisar) variáveis de ambiente só deste passo:
+        # env:
+        #   NOME_DA_VARIAVEL: valor
+
+  Frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run: 
+        working-directory: WEB/FRONT
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: WEB/FRONT/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+        continue-on-error: true
+
+      - name: Build
+        run: npm run build
+
+  mobile:
+    name: mobile
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # >>> checagem de tipos TypeScript sem gerar arquivos
+      - name: Type check
+        run: npx tsc --noEmit

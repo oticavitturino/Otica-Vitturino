@@ -198,7 +198,7 @@ function Scheduling_Panel() {
                                 </div>
 
                                 {/* 5: Ícones de ação e renderização da lista */}
-                                {appointments.map((appointment, index) => {
+                                {appointments.map((appointment) => {
                                     const [datePart, timePart] = appointment.schedulingDate.split('T');
                                     const [year, month, day] = datePart.split('-');
                                     const formattedDate = `${day}/${month}/${year}`;

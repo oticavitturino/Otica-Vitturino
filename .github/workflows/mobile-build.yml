@@ -1,0 +1,53 @@
+# =============================================================================
+# MOBILE BUILD - roda quando algo do app é MERGEADO na main.
+# Dispara um build no EAS (Expo Application Services).
+# =============================================================================
+
+name:
+
+on:
+  push:
+    branches:
+      -                       # >>> branch principal
+    # >>> Só dispara se mudou algo dentro do app.
+    # Dica: "!" na frente exclui um padrão (ex.: ignorar arquivos .md para não gastar build à toa).
+    paths:
+      -                       # >>> pasta do mobile
+      -                       # >>> (exclusão) arquivos markdown dentro dela
+  # >>> Botão manual "Run workflow" - útil para gerar build sem precisar de commit.
+  # workflow_dispatch:
+
+jobs:
+  eas-build:
+    name:
+    runs-on:
+
+    defaults:
+      run:
+        working-directory:    # >>> pasta do mobile
+
+    steps:
+      - name:
+        uses:                 # >>> checkout
+
+      - name:
+        uses:                 # >>> setup-node
+        with:
+          node-version:       # >>> a mesma do eas.json
+          cache:
+          cache-dependency-path:
+
+      # Instala e autentica o EAS CLI.
+      - name:
+        uses:                 # >>> action oficial: expo/expo-github-action@vX
+        with:
+          eas-version:        # >>> ex.: latest
+          token:              # >>> secret EXPO_TOKEN (sintaxe: ${{ secrets.EXPO_TOKEN }})
+
+      - name:
+        run:                  # >>> instalar dependências
+
+      - name:
+        run:                  # >>> eas build: plataforma android, perfil (preview/production do eas.json),
+                              #     --non-interactive (CI não pode fazer perguntas) e --no-wait
+                              #     (não fica esperando o build terminar no runner)

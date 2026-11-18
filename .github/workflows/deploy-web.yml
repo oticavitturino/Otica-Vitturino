@@ -1,0 +1,52 @@
+# =============================================================================
+# DEPLOY WEB - roda quando algo é MERGEADO na main (push).
+# Conecta na VPS por SSH e sobe os containers atualizados.
+# =============================================================================
+
+name:
+
+on:
+  push:
+    branches:
+      -                       # >>> branch de produção
+    # >>> Só dispara se mudou algo do sistema web. Mudança só no mobile NÃO reinicia containers.
+    # Lista de padrões de caminho (ex.: "pasta/**" pega tudo dentro da pasta).
+    paths:
+      -                       # >>> pasta do backend/frontend (a pasta "WEB" cobre as duas)
+      -                       # >>> arquivo do compose
+      -                       # >>> este próprio arquivo de workflow
+  # >>> (opcional) permite rodar na mão pelo botão "Run workflow" no GitHub.
+  # workflow_dispatch:
+
+# >>> Evita dois deploys simultâneos. NÃO cancele o que está rodando (deploy no meio quebra).
+concurrency:
+  group:                      # >>> nome fixo qualquer, ex.: deploy-prod
+  cancel-in-progress:         # >>> true ou false (qual faz sentido aqui?)
+
+jobs:
+  deploy:
+    name:
+    runs-on:                  # >>> Ubuntu
+
+    steps:
+      # Passo 1: executar comandos NA VPS via SSH.
+      - name:
+        uses:                 # >>> action de SSH (sugestão: appleboy/ssh-action@vX)
+        with:
+          # Os valores abaixo vêm dos GitHub Secrets.
+          # Sintaxe para ler um secret:  ${{ secrets.NOME_DO_SECRET }}
+          # Cadastro: GitHub > Settings > Secrets and variables > Actions > New repository secret
+          host:               # >>> secret com o IP/domínio da VPS
+          username:           # >>> secret com o usuário de deploy
+          key:                # >>> secret com a chave PRIVADA SSH (conteúdo inteiro do arquivo)
+          port:               # >>> secret com a porta SSH (opcional se for 22)
+          script: |
+            # >>> Tudo daqui pra baixo é shell (bash) executado NA VPS, uma linha por comando.
+            # >>> Ordem sugerida (escreva você):
+            #   1. parar o script se qualquer comando falhar (set -e)
+            #   2. entrar na pasta onde o projeto foi clonado na VPS
+            #   3. backup do banco (mysqldump dentro do container "db")
+            #   4. atualizar o código (git fetch + git reset --hard origin/<branch>)
+            #   5. subir os containers: compose up com -d, --build e --wait
+            #   6. limpar imagens antigas (image prune -f)
+            # >>> PROIBIDO: "down -v" e "volume prune" (apagam os dados reais).
