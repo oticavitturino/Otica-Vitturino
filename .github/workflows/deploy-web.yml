@@ -1,0 +1,62 @@
+# =============================================================================
+# DEPLOY WEB - roda quando algo é MERGEADO na main (push).
+# Conecta na VPS por SSH e sobe os containers atualizados.
+# =============================================================================
+
+name: deploy-web
+
+on:
+  push:
+    branches:
+      - main
+    paths: 
+      - WEB/BACK/main/**
+      - WEB/FRONT/**
+      - docker-compose.yml
+      - .github/workflows/deploy-web.yml
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs: 
+  deploy-web: 
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: SSH
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          # Os valores abaixo vêm dos GitHub Secrets.
+          host: ${{ secrets.VPS_DOMAIN }}
+          username: ${{ secrets.VPS_USERNAME }}
+          key: ${{ secrets.VPS_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          # Script para backup do banco de dados e deploy da aplicação.
+          script: |
+            # Para o script ao primeiro erro (inclusive dentro de pipes).
+            set -eo pipefail
+            # Acessa o diretório da aplicação.
+            cd Otica-Vitturino
+            # Faz o backup do banco de dados.
+            docker-compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routines --triggers usermanagementdb' | gzip > ~/backup-$(date +%F-%H%M).sql.gz
+            # Atualiza o repositório.
+            git fetch
+            # Reseta o repositório para a branch main.
+            git reset --hard origin/main
+            # Reconstroi e inicia os containers (docker-compose v1 não tem --wait).
+            docker-compose up -d --build
+            # Espera o backend ficar saudável (até 5 minutos); falha o deploy se não ficar.
+            status=""
+            for i in $(seq 1 30); do
+              status=$(docker inspect --format '{{.State.Health.Status}}' "$(docker-compose ps -q backend)" 2>/dev/null || true)
+              if [ "$status" = "healthy" ]; then break; fi
+              sleep 10
+            done
+            if [ "$status" != "healthy" ]; then
+              echo "Backend não ficou saudável (status: $status)"
+              docker-compose logs --tail=50 backend
+              exit 1
+            fi
+            # Remove as imagens não utilizadas.
+            docker image prune -f

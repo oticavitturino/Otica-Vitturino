@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
@@ -151,6 +152,7 @@ public class SecurityConfigurations {
 
     // Configuração TCP para acesso do banco
     @Bean(initMethod = "start", destroyMethod = "stop")
+    @Profile("dev")
     public Server h2Server() throws Exception {
         return new org.h2.tools.Server().createTcpServer("-tcp", "-tcpAllowOthers", "-tcpPort", "9092");
     }

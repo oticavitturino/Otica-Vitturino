@@ -1,6 +1,6 @@
 import './style.css'
 
-function Button({ children, disabled, ...props }) {
+function Button({ children, ...props }) {
 
     return (
         <button {...props}>

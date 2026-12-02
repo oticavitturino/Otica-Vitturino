@@ -11,6 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.lenient;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -64,6 +65,8 @@ public class OccurrenceServiceTest {
         occurrence = new Occurrence("Aro do óculos quebrado", LocalDateTime.now(), "ocorrencia", customer);
         
         dto = new OccurrenceDTO(1L, "Aro do óculos quebrado", LocalDateTime.now(), "ocorrencia", 1L, "João Silva");
+
+        lenient().when(encryptionService.decrypt("João Silva")).thenReturn("João Silva");
     }
 
     @Test

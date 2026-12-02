@@ -12,7 +12,7 @@ services:
     environment:
       TZ: America/Sao_Paulo
       JAVA_TOOL_OPTIONS: "-Duser.timezone=America/Sao_Paulo"
-      SPRING_PROFILES_ACTIVE: homolog
+      SPRING_PROFILES_ACTIVE: prod
       DB_URL: ${DB_URL}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
