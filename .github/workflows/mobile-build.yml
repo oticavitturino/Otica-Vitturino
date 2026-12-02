@@ -3,51 +3,48 @@
 # Dispara um build no EAS (Expo Application Services).
 # =============================================================================
 
-name:
+name: mobile-build
 
 on:
   push:
     branches:
-      -                       # >>> branch principal
-    # >>> Só dispara se mudou algo dentro do app.
-    # Dica: "!" na frente exclui um padrão (ex.: ignorar arquivos .md para não gastar build à toa).
+      - main
     paths:
-      -                       # >>> pasta do mobile
-      -                       # >>> (exclusão) arquivos markdown dentro dela
-  # >>> Botão manual "Run workflow" - útil para gerar build sem precisar de commit.
-  # workflow_dispatch:
+      - mobile/**
+      - .github/workflows/mobile-build.yml
+
+concurrency:
+  group: mobile-build
+  cancel-in-progress: true
 
 jobs:
   eas-build:
-    name:
-    runs-on:
+    runs-on: ubuntu-latest
 
     defaults:
       run:
-        working-directory:    # >>> pasta do mobile
+        working-directory: mobile
 
     steps:
-      - name:
-        uses:                 # >>> checkout
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name:
-        uses:                 # >>> setup-node
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          node-version:       # >>> a mesma do eas.json
-          cache:
-          cache-dependency-path:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
 
       # Instala e autentica o EAS CLI.
-      - name:
-        uses:                 # >>> action oficial: expo/expo-github-action@vX
+      - name: Setup EAS
+        uses: expo/expo-github-action@v8
         with:
-          eas-version:        # >>> ex.: latest
-          token:              # >>> secret EXPO_TOKEN (sintaxe: ${{ secrets.EXPO_TOKEN }})
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
 
-      - name:
-        run:                  # >>> instalar dependências
+      - name: Install Dependencies
+        run: npm ci
 
-      - name:
-        run:                  # >>> eas build: plataforma android, perfil (preview/production do eas.json),
-                              #     --non-interactive (CI não pode fazer perguntas) e --no-wait
-                              #     (não fica esperando o build terminar no runner)
+      - name: Build
+        run: eas build --platform android --profile preview --non-interactive --no-wait

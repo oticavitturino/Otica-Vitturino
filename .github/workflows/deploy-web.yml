@@ -3,50 +3,60 @@
 # Conecta na VPS por SSH e sobe os containers atualizados.
 # =============================================================================
 
-name:
+name: deploy-web
 
 on:
   push:
     branches:
-      -                       # >>> branch de produção
-    # >>> Só dispara se mudou algo do sistema web. Mudança só no mobile NÃO reinicia containers.
-    # Lista de padrões de caminho (ex.: "pasta/**" pega tudo dentro da pasta).
-    paths:
-      -                       # >>> pasta do backend/frontend (a pasta "WEB" cobre as duas)
-      -                       # >>> arquivo do compose
-      -                       # >>> este próprio arquivo de workflow
-  # >>> (opcional) permite rodar na mão pelo botão "Run workflow" no GitHub.
-  # workflow_dispatch:
+      - main
+    paths: 
+      - WEB/BACK/main/**
+      - WEB/FRONT/**
+      - docker-compose.yml
+      - .github/workflows/deploy-web.yml
 
-# >>> Evita dois deploys simultâneos. NÃO cancele o que está rodando (deploy no meio quebra).
 concurrency:
-  group:                      # >>> nome fixo qualquer, ex.: deploy-prod
-  cancel-in-progress:         # >>> true ou false (qual faz sentido aqui?)
+  group: deploy-web
+  cancel-in-progress: true
 
-jobs:
-  deploy:
-    name:
-    runs-on:                  # >>> Ubuntu
+jobs: 
+  deploy-web: 
+    runs-on: ubuntu-latest
 
     steps:
-      # Passo 1: executar comandos NA VPS via SSH.
-      - name:
-        uses:                 # >>> action de SSH (sugestão: appleboy/ssh-action@vX)
+      - name: SSH
+        uses: appleboy/ssh-action@v1.2.5
         with:
           # Os valores abaixo vêm dos GitHub Secrets.
-          # Sintaxe para ler um secret:  ${{ secrets.NOME_DO_SECRET }}
-          # Cadastro: GitHub > Settings > Secrets and variables > Actions > New repository secret
-          host:               # >>> secret com o IP/domínio da VPS
-          username:           # >>> secret com o usuário de deploy
-          key:                # >>> secret com a chave PRIVADA SSH (conteúdo inteiro do arquivo)
-          port:               # >>> secret com a porta SSH (opcional se for 22)
+          host: ${{ secrets.VPS_DOMAIN }}
+          username: ${{ secrets.VPS_USERNAME }}
+          key: ${{ secrets.VPS_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          # Script para backup do banco de dados e deploy da aplicação.
           script: |
-            # >>> Tudo daqui pra baixo é shell (bash) executado NA VPS, uma linha por comando.
-            # >>> Ordem sugerida (escreva você):
-            #   1. parar o script se qualquer comando falhar (set -e)
-            #   2. entrar na pasta onde o projeto foi clonado na VPS
-            #   3. backup do banco (mysqldump dentro do container "db")
-            #   4. atualizar o código (git fetch + git reset --hard origin/<branch>)
-            #   5. subir os containers: compose up com -d, --build e --wait
-            #   6. limpar imagens antigas (image prune -f)
-            # >>> PROIBIDO: "down -v" e "volume prune" (apagam os dados reais).
+            # Para o script ao primeiro erro (inclusive dentro de pipes).
+            set -eo pipefail
+            # Acessa o diretório da aplicação.
+            cd Otica-Vitturino
+            # Faz o backup do banco de dados.
+            docker-compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routines --triggers usermanagementdb' | gzip > ~/backup-$(date +%F-%H%M).sql.gz
+            # Atualiza o repositório.
+            git fetch
+            # Reseta o repositório para a branch main.
+            git reset --hard origin/main
+            # Reconstroi e inicia os containers (docker-compose v1 não tem --wait).
+            docker-compose up -d --build
+            # Espera o backend ficar saudável (até 5 minutos); falha o deploy se não ficar.
+            status=""
+            for i in $(seq 1 30); do
+              status=$(docker inspect --format '{{.State.Health.Status}}' "$(docker-compose ps -q backend)" 2>/dev/null || true)
+              if [ "$status" = "healthy" ]; then break; fi
+              sleep 10
+            done
+            if [ "$status" != "healthy" ]; then
+              echo "Backend não ficou saudável (status: $status)"
+              docker-compose logs --tail=50 backend
+              exit 1
+            fi
+            # Remove as imagens não utilizadas.
+            docker image prune -f
