@@ -1,6 +1,7 @@
 package com.br.oticavitturino.main.model.service.scheduling;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -64,11 +65,18 @@ public class SchedulingServiceTest {
     @InjectMocks
     private SchedulingService schedulingService;
 
+    // Mesmo fuso do SchedulingService, para o teste não depender do fuso da máquina (ex.: UTC no CI).
+    private static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
+
     private LocalDateTime testDate;
+
+    private static LocalDateTime now() {
+        return LocalDateTime.now(ZONE);
+    }
 
     @BeforeEach
     void setUp() {
-        testDate = LocalDateTime.now().plusDays(1);
+        testDate = now().plusDays(1);
     }
 
     @AfterEach
@@ -123,7 +131,7 @@ public class SchedulingServiceTest {
     @DisplayName("Confirmar agendamento já ocorrido remove o registro sem save posterior")
     void testConfirmAppointment_PastDateRemovesRecord() {
         Customer customer = customerWithScheduling();
-        Scheduling scheduling = scheduling(LocalDateTime.now().minusHours(1), customer, SchedulingEnum.MANUTENCAO);
+        Scheduling scheduling = scheduling(now().minusHours(1), customer, SchedulingEnum.MANUTENCAO);
         stubFindScheduling(1L, scheduling);
         stubDecrypt();
 
@@ -167,7 +175,7 @@ public class SchedulingServiceTest {
     @DisplayName("Job remove automaticamente agendamentos concluídos cuja data já passou")
     void testRemoveExpiredCompletedSchedulings_PastDate() {
         Customer customer = customerWithScheduling();
-        Scheduling expired = scheduling(LocalDateTime.now().minusHours(1), customer, SchedulingEnum.CONSULTA);
+        Scheduling expired = scheduling(now().minusHours(1), customer, SchedulingEnum.CONSULTA);
         expired.setStatus(StatusEnum.CONCLUIDO);
         when(repository.findByStatusAndSchedulingDateLessThanEqual(eq(StatusEnum.CONCLUIDO), any(LocalDateTime.class)))
                 .thenReturn(List.of(expired));
